@@ -1,24 +1,21 @@
 # HireAgent - Streamlit Community Cloud Dependencies
-streamlit>=1.35.0
+streamlit>=1.50.0
 pandas
 numpy
 scikit-learn
 fastembed
 onnxruntime
 requests
-python-multipart
+psutil
 
 # AI & LLM Orchestration
 google-genai
 groq
-langgraph
-langchain-core
 
 # Document Processing
 pymupdf
 pypdf
 python-docx
-pdfplumber
 
 # Database & Authentication
 sqlalchemy
@@ -30,5 +27,3 @@ passlib
 bcrypt
 email-validator
 python-dotenv
-qdrant-client
-firebase-admin

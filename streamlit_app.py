@@ -15,6 +15,13 @@ from typing import Dict, Any, List, Optional, Tuple
 
 import streamlit as st
 
+st.set_page_config(
+    page_title="HireAgent — AI Resume Matcher & Job Finder",
+    page_icon="💼",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
 # ==============================================================================
 # 1. Environment & Paths Configuration
 # ==============================================================================
@@ -27,16 +34,34 @@ if str(ROOT_DIR) not in sys.path:
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+def _is_placeholder_secret(val: str) -> bool:
+    """Ignore unedited placeholder strings copied from secrets.toml.example."""
+    s = val.strip()
+    if not s:
+        return True
+    placeholders = (
+        "<your-",
+        "your_turso_auth_token_here",
+        "your_rapidapi_jsearch_key_here",
+        "your_gemini_api_key_here",
+        "your_groq_api_key_here",
+        "your_qdrant_api_key_here",
+        "your_huggingface_read_token_here",
+        "your-cluster-id.cloud.qdrant.io",
+        "CHANGE_ME_TO_",
+    )
+    return any(p in s for p in placeholders)
+
 # Bridge Streamlit Secrets to os.environ for backend modules
 try:
     if hasattr(st, "secrets"):
         for key, value in st.secrets.items():
-            if isinstance(value, str) and key not in os.environ:
+            if isinstance(value, str) and not _is_placeholder_secret(value) and key not in os.environ:
                 os.environ[key] = value
             elif isinstance(value, dict):
                 for sub_key, sub_val in value.items():
                     env_key = f"{key}_{sub_key}".upper()
-                    if isinstance(sub_val, str) and env_key not in os.environ:
+                    if isinstance(sub_val, str) and not _is_placeholder_secret(sub_val) and env_key not in os.environ:
                         os.environ[env_key] = sub_val
 except Exception:
     pass
@@ -95,14 +120,11 @@ except Exception as import_err:
     BACKEND_IMPORT_ERROR = str(import_err)
 
 # ==============================================================================
-# 3. Streamlit Page Configuration & Modern Theme Styling
+# 3. Modern Theme Styling & Backend Availability Guard
 # ==============================================================================
-st.set_page_config(
-    page_title="HireAgent — AI Resume Matcher & Job Finder",
-    page_icon="💼",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+if not BACKEND_AVAILABLE:
+    st.error(f"Application backend failed to initialize: {BACKEND_IMPORT_ERROR}")
+    st.stop()
 
 # Custom CSS for polished, responsive interface
 st.markdown("""
@@ -258,9 +280,8 @@ def get_cached_catalog_jobs(limit: int = 50) -> List[Dict[str, Any]]:
     except Exception:
         return []
 
-# Initialize database and model
+# Initialize database tables once; embedding model loads lazily when matching runs
 _db_ok = initialize_system_database()
-_embed_model = preload_embedding_model()
 
 # ==============================================================================
 # 5. Session State Management
@@ -651,8 +672,9 @@ with main_tab1:
             st.write(f"4️⃣ Retrieved {len(candidate_jobs)} positions ({rapid_count} live, {len(catalog_jobs)} catalog).")
 
             # 3C: Compute Embedding & Hybrid Rank
-            st.write("5️⃣ Computing FastEmbed ONNX vectors and hybrid matching scores...")
+            st.write("5️⃣ Loading FastEmbed ONNX model and computing hybrid matching scores...")
             try:
+                preload_embedding_model()
                 resume_embedding = embed_text(text_content[:2000] if len(text_content) > 2000 else text_content)
             except Exception:
                 resume_embedding = []
