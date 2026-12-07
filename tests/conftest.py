@@ -4,15 +4,16 @@ import tempfile
 import pytest
 from unittest.mock import patch, MagicMock
 
-# Ensure backend directory is on sys.path so tests can do `from app...`
-BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend"))
-if BACKEND_DIR not in sys.path:
-    sys.path.insert(0, BACKEND_DIR)
-
 # Ensure root directory is on sys.path
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
+
+# Ensure backend directory is ahead of root on sys.path so `from app...` resolves to backend/app
+BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend"))
+if BACKEND_DIR in sys.path:
+    sys.path.remove(BACKEND_DIR)
+sys.path.insert(0, BACKEND_DIR)
 
 # Disallow live tests by default
 os.environ.setdefault("HIREAGENT_LIVE_TESTS", "0")
